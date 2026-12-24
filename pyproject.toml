@@ -1,0 +1,11 @@
+# Tool settings only: the Python scripts here are standalone (standard library, 3.9+), not a package.
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+extend-select = ["E501", "I"] # on top of ruff's defaults: line length, import order
+
+[tool.pyright]
+include = ["bin", "scripts", "tests"]
+pythonVersion = "3.9"

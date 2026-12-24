@@ -5,7 +5,6 @@
 # It should contain commands to set the command search path, plus other important environment variables.
 # `.zshenv' should not contain commands that produce output or assume the shell is attached to a tty.
 
-
 ############################
 # Environment Variables
 ############################
@@ -28,7 +27,6 @@ export EDITOR="nvim"
 path+=("$HOME/.local/bin/scripts/utility")
 path+=("$HOME/.local/bin")
 
-
 # Linux/WSL: dev-environment installs the Bitwarden CLI here (macOS gets `bw` via brew).
 [[ -d "$HOME/.local/bin/tools/bitwarden/bin" ]] && path+=("$HOME/.local/bin/tools/bitwarden/bin")
 
@@ -46,7 +44,10 @@ if [[ -x /opt/homebrew/bin/brew ]]; then
   fpath[1,0]="/opt/homebrew/share/zsh/site-functions"
   export FPATH
   export PATH="/opt/homebrew/bin:/opt/homebrew/sbin${PATH+:$PATH}"
-  [ -z "${MANPATH-}" ] || { export MANPATH="${MANPATH%"${MANPATH##*[!:]}"}"; export MANPATH=":${MANPATH#"${MANPATH%%[!:]*}"}"; }
+  if [[ -n "${MANPATH-}" ]]; then
+    export MANPATH="${MANPATH%"${MANPATH##*[!:]}"}"
+    export MANPATH=":${MANPATH#"${MANPATH%%[!:]*}"}"
+  fi
   export INFOPATH="/opt/homebrew/share/info:${INFOPATH:-}"
 fi
 
@@ -77,7 +78,9 @@ unset _bw
 # App-installed CLIs (macOS). Previously appended by Docker Desktop and JetBrains
 # Toolbox to an untracked ~/.zprofile, which only login shells read.
 [[ -d "$HOME/.docker/bin" ]] && path+=("$HOME/.docker/bin")
-[[ -d "$HOME/Library/Application Support/JetBrains/Toolbox/scripts" ]] && path+=("$HOME/Library/Application Support/JetBrains/Toolbox/scripts")
+_jetbrains="$HOME/Library/Application Support/JetBrains/Toolbox/scripts"
+[[ -d "$_jetbrains" ]] && path+=("$_jetbrains")
+unset _jetbrains
 
 # Go: GOPATH + the toolchain. Only add directories that actually exist so PATH
 # never carries dead entries (consistent on macOS/brew and Linux/tarball installs).

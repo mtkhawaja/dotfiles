@@ -31,6 +31,9 @@ jobs:
       # ubuntu-latest ships jq and node; ensure zsh for `zsh -n`.
       - name: ensure zsh
         run: command -v zsh >/dev/null || { sudo apt-get update && sudo apt-get install -y zsh; }
+      # check.sh runs pinned ruff and pyright through uvx.
+      - name: install pinned uv
+        run: pipx install uv==0.14.0
       # Single entry point, identical to local. check.sh selects shell scripts by
       # shebang, so zsh files are validated with `zsh -n` and never fed to
       # shellcheck (which can't parse them) — no auto-discovery, no ignore lists.
@@ -41,7 +44,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      # ubuntu-latest ships python3, git and openssh-client; zsh is for the `clone` tests.
-      - name: ensure zsh
-        run: command -v zsh >/dev/null || { sudo apt-get update && sudo apt-get install -y zsh; }
+      # ubuntu-latest ships python3, git and openssh-client. Tests skip themselves without zsh or stow.
+      - name: install zsh and stow
+        run: sudo apt-get update && sudo apt-get install -y zsh stow
       - run: ./scripts/check.sh test

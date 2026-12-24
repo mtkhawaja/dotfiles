@@ -1,0 +1,2 @@
+# Google shell style: [[ ]] rather than [ ]. Also read by the bash language server.
+enable=require-double-brackets

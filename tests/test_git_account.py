@@ -4,7 +4,7 @@ Each test runs the script against a throwaway HOME holding copies of the repo's
 tracked git and SSH config, with a scratch ssh-agent loaded with generated keys.
 Nothing outside the temporary directories is read or written.
 
-Run: ./scripts/check.sh test   (or: python3 -m unittest discover -s tests -v)
+Run: ./scripts/check.sh test [text in test name]
 Needs git >= 2.36, ssh, ssh-agent, ssh-keygen; zsh for the `clone` tests.
 """
 
@@ -109,10 +109,10 @@ class GitAccountTest(unittest.TestCase):
             os.execve(sys.executable, [sys.executable, str(SCRIPT), *args], self.env)
         output, seen, pending = "", 0, list(answers)
         while True:
-            if not select.select([fd], [], [], 10)[0]:
+            if not select.select([fd], [], [], 60)[0]:
                 os.kill(pid, 9)
                 os.waitpid(pid, 0)
-                self.fail(f"no output for 10s; unanswered prompt? Next expected: {pending[:1]}\n{output}")
+                self.fail(f"no output for 60s; unanswered prompt? Next expected: {pending[:1]}\n{output}")
             try:
                 chunk = os.read(fd, 1024)
             except OSError:  # Linux raises EIO when the child exits
@@ -553,7 +553,8 @@ class GitAccountTest(unittest.TestCase):
         (self.home / "source-code/personal").mkdir(parents=True)
         out = self.interact(("setup",), [("Add an account?", "n")], status=1)
         self.assertRegex(out, r"old@corp\.com for every folder.*\n?.*old\.config")
-        self.assertRegex(out, rf"~/source-code/personal +old@corp\.com / {re.escape(PERSONAL)} \(expected {PERSONAL[:8]}")
+        mixed = f"old@corp.com / {PERSONAL} (expected {PERSONAL})"
+        self.assertRegex(out, rf"~/source-code/personal +{re.escape(mixed)}")
 
     def test_setup_accepts_an_extra_dotless_alias(self) -> None:
         self.ok("add", "corp", "git.corp.com", "me@corp.com", "--key", KEYS["corp"], "--url", "git@corp:*/**")

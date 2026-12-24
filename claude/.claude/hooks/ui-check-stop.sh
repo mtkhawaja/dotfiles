@@ -42,5 +42,5 @@ read -r last_edit last_check < <(jq -rs '
      | last | .key // -1) as $check
   | "\($edit) \($check)"' "${transcript}")
 
-(( last_edit >= 0 && last_check < last_edit )) || exit 0
+((last_edit >= 0 && last_check < last_edit)) || exit 0
 jq -n --arg reason "${REASON}" '{decision: "block", reason: $reason}'

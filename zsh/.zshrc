@@ -7,7 +7,6 @@ export ZSH="$HOME/.oh-my-zsh"
 # If you come from bash you might have to change your $PATH.
 # export PATH=$HOME/bin:/usr/local/bin:$PATH
 
-
 # Set name of the theme to load --- if set to "random", it will
 # load a random theme each time oh-my-zsh is loaded, in which case,
 # to know which specific one was loaded, run: echo $RANDOM_THEME
@@ -69,7 +68,6 @@ ZSH_THEME="robbyrussell"
 # Would you like to use another custom folder than $ZSH/custom?
 # ZSH_CUSTOM=/path/to/new-custom-folder
 
-
 ############################
 # Ghostty
 # https://github.com/ghostty-org/ghostty/blob/main/src/shell-integration/README.md
@@ -80,7 +78,6 @@ ZSH_THEME="robbyrussell"
 if [[ -n $GHOSTTY_RESOURCES_DIR ]]; then
   source "$GHOSTTY_RESOURCES_DIR"/shell-integration/zsh/ghostty-integration
 fi
-
 
 ############################
 # Plugins
@@ -99,23 +96,23 @@ fi
 # which makes ssh fall back to the on-disk .pub files and fail with
 # "Permission denied (publickey)". Leave SSH to Bitwarden.
 plugins=(
-    "fzf"
-    "git"
-    "zsh-autosuggestions"
-    "zsh-syntax-highlighting"
-    "colored-man-pages"
-    "docker"
-    "docker-compose"
-    "mvn"
-    "nvm"
-    "node"
-    "npm"
-    "extract"      # `extract <archive>` unpacks zip, tar.*, 7z, ...
-    "copypath"     # `copypath [path]` copies a path to the clipboard
-    "copybuffer"   # Ctrl-O copies the command line being typed
+  "fzf"
+  "git"
+  "zsh-autosuggestions"
+  "zsh-syntax-highlighting"
+  "colored-man-pages"
+  "docker"
+  "docker-compose"
+  "mvn"
+  "nvm"
+  "node"
+  "npm"
+  "extract"    # `extract <archive>` unpacks zip, tar.*, 7z, ...
+  "copypath"   # `copypath [path]` copies a path to the clipboard
+  "copybuffer" # Ctrl-O copies the command line being typed
 )
-[[ "$OSTYPE" == darwin* ]] && plugins+=("macos")   # `cdf`: cd to the front Finder window
-(( $+commands[gh] )) && plugins+=("gh")             # gh completions, only where gh is installed
+[[ "$OSTYPE" == darwin* ]] && plugins+=("macos") # `cdf`: cd to the front Finder window
+(($+commands[gh])) && plugins+=("gh")            # gh completions, only where gh is installed
 
 # Load nvm on first use of nvm/node/npm (saves ~600ms per shell). Node's bin is
 # already on PATH via .zshenv. Must be set before oh-my-zsh is sourced.
@@ -128,10 +125,10 @@ ZSH_DISABLE_COMPFIX=true
 # uv/uvx/bun completions load on first <Tab> from this fpath dir instead of being
 # sourced every start. _uv/_uvx are regenerated when the uv binary changes.
 _zcomp="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/completions"
-if (( $+commands[uv] )) && [[ ! -s "$_zcomp/_uv" || "$_zcomp/_uv" -ot "$commands[uv]" ]]; then
+if (($+commands[uv])) && [[ ! -s "$_zcomp/_uv" || "$_zcomp/_uv" -ot "$commands[uv]" ]]; then
   mkdir -p "$_zcomp"
-  uv generate-shell-completion zsh >| "$_zcomp/_uv"
-  uvx --generate-shell-completion zsh >| "$_zcomp/_uvx"
+  uv generate-shell-completion zsh >|"$_zcomp/_uv"
+  uvx --generate-shell-completion zsh >|"$_zcomp/_uvx"
 fi
 [[ -s "$HOME/.bun/_bun" && ! -e "$_zcomp/_bun" ]] && mkdir -p "$_zcomp" && ln -s "$HOME/.bun/_bun" "$_zcomp/_bun"
 fpath=("$_zcomp" $fpath)
@@ -146,12 +143,12 @@ source $ZSH/oh-my-zsh.sh
 # Set after sourcing oh-my-zsh so these override its smaller defaults.
 HISTSIZE=100000
 SAVEHIST=100000
-setopt HIST_IGNORE_ALL_DUPS   # drop older duplicates of a command
-setopt HIST_REDUCE_BLANKS     # trim superfluous whitespace before saving
-setopt HIST_VERIFY            # expand !! etc. into the line for confirmation, don't run blind
-setopt SHARE_HISTORY          # share history live across open shells
-setopt EXTENDED_HISTORY       # record when each command ran and how long it took
-setopt HIST_IGNORE_SPACE      # a command typed with a leading space stays out of history
+setopt HIST_IGNORE_ALL_DUPS # drop older duplicates of a command
+setopt HIST_REDUCE_BLANKS   # trim superfluous whitespace before saving
+setopt HIST_VERIFY          # expand !! etc. into the line for confirmation, don't run blind
+setopt SHARE_HISTORY        # share history live across open shells
+setopt EXTENDED_HISTORY     # record when each command ran and how long it took
+setopt HIST_IGNORE_SPACE    # a command typed with a leading space stays out of history
 
 ############################
 # Compilation flags
@@ -180,21 +177,21 @@ alias e="nvim"
 alias nvimdiff='nvim -d'
 alias vim="nvim"
 alias vi="nvim"
-alias oldvim='command vim'   # bypass the vim->nvim alias
+alias oldvim='command vim' # bypass the vim->nvim alias
 
 # Quality of life
 alias mkdir='mkdir -p'
 alias ..='cd ..'
 alias ...='cd ../..'
-alias reload='exec zsh'          # restart the shell to pick up config changes
+alias reload='exec zsh' # restart the shell to pick up config changes
 
 # Dotfiles management
-alias dot='cd ~/.dotfiles'   # not `df`, which would hide disk-free
+alias dot='cd ~/.dotfiles' # not `df`, which would hide disk-free
 alias dfs='~/.dotfiles/setup.sh'
 
 # Claude Code (not `cc`, which is the C compiler)
 alias cl='claude'
-alias clc='claude --continue'   # resume the most recent session in this directory
+alias clc='claude --continue' # resume the most recent session in this directory
 
 # clone <url|owner/repo> [account]: clone into ~/source-code/<account>/<repo> and
 # cd there; an existing checkout is just entered. Account: the argument if given,
@@ -215,8 +212,11 @@ clone() {
       [[ "$line" == "$rule"* ]] || continue
       pat=${line#"$rule"}
       pat=${pat%'"]'}
-      [[ "$src" == ${~pat} ]] && { category="$acct"; break }
-    done < "$HOME/.gitconfig.d/accounts.config"
+      if [[ "$src" == ${~pat} ]]; then
+        category="$acct"
+        break
+      fi
+    done <"$HOME/.gitconfig.d/accounts.config"
   fi
   category="${category:-personal}"
   if [[ "$category" != personal && ! -f "$HOME/.gitconfig.d/$category.config" ]]; then
@@ -246,14 +246,14 @@ clone() {
 # Modern CLI replacements (only aliased if the tool is installed, so configs stay portable)
 command -v eza >/dev/null && alias ls='eza --group-directories-first' && alias ll='eza -lah --git'
 command -v bat >/dev/null && alias cat='bat -pp'
-if (( $+commands[fd] )); then
+if (($+commands[fd])); then
   # fzf pickers: Ctrl-T (files) and Alt-C (dirs) use fd; previews use bat/eza.
   export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git'
   export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
   export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git'
 fi
-(( $+commands[bat] )) && export FZF_CTRL_T_OPTS="--preview 'bat -n --color=always --line-range :200 {}'"
-(( $+commands[eza] )) && export FZF_ALT_C_OPTS="--preview 'eza --tree --level 2 --color=always {} | head -100'"
+(($+commands[bat])) && export FZF_CTRL_T_OPTS="--preview 'bat -n --color=always --line-range :200 {}'"
+(($+commands[eza])) && export FZF_ALT_C_OPTS="--preview 'eza --tree --level 2 --color=always {} | head -100'"
 ############################
 # GPG (interactive signing / pinentry)
 ############################
@@ -288,11 +288,11 @@ fi
 ############################
 
 # Init output cached; regenerated when zoxide is upgraded. Must run after compinit.
-if (( $+commands[zoxide] )); then
+if (($+commands[zoxide])); then
   _zoxide_init="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zoxide-init.zsh"
   if [[ ! -s "$_zoxide_init" || "$_zoxide_init" -ot "$commands[zoxide]" ]]; then
     mkdir -p "${_zoxide_init:h}"
-    zoxide init zsh >| "$_zoxide_init"
+    zoxide init zsh >|"$_zoxide_init"
   fi
   source "$_zoxide_init"
   unset _zoxide_init

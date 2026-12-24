@@ -664,7 +664,7 @@ def setup_default_identity() -> str:
             run("git", "config", "--file", str(LOCAL), "--unset-all", key, check=True)
         say("removed", f"{', '.join(keys)} (backup: {tilde(backup)})")
         if signing:
-            say("note", "signing is now off; to sign, set user.signingkey and commit.gpgsign in an account's <name>.config")
+            say("note", "signing is now off; to sign, set user.signingkey and commit.gpgsign in <name>.config")
         keys = []
     if not keys:
         # Also set by a file local.config includes, or by the system config: not ours to edit.
@@ -717,7 +717,8 @@ def setup_accounts(user_name: str) -> bool:
         author = ask("Your name for commits", check_user_name, default_name)
         email = ask("Email", check_email)
         try:
-            added = add(name, provider, email, key_hint=None, match="alias" if claimed else None, user_name=author, urls=())
+            match = "alias" if claimed else None
+            added = add(name, provider, email, key_hint=None, match=match, user_name=author, urls=())
         except Cancelled:
             raise
         except AccountError as e:

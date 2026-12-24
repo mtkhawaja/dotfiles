@@ -7,8 +7,8 @@
 #
 #
 
-set -o errexit   # die on unhandled errors
-set -o pipefail  # catch errors in any part of a pipeline
+set -o errexit  # die on unhandled errors
+set -o pipefail # catch errors in any part of a pipeline
 
 #######################################
 # Configuration
@@ -32,23 +32,23 @@ PRIVATE_KEY_MODE=600
 
 autoload -Uz colors && colors
 
-function _timestamp() {
+_timestamp() {
   date +"%Y-%m-%d %H:%M:%S"
 }
 
-function log_info() {
+log_info() {
   local msg
   msg="$*"
   print -r -- "$(_timestamp) [INFO]  [$SCRIPT_NAME] ${fg[green]}${msg}${reset_color}" >&2
 }
 
-function log_warn() {
+log_warn() {
   local msg
   msg="$*"
   print -r -- "$(_timestamp) [WARN]  [$SCRIPT_NAME] ${fg[yellow]}${msg}${reset_color}" >&2
 }
 
-function log_error() {
+log_error() {
   local msg
   msg="$*"
   print -r -- "$(_timestamp) [ERROR] [$SCRIPT_NAME] ${fg[red]}${msg}${reset_color}" >&2
@@ -66,7 +66,7 @@ integer count_reserved=0
 # Functional blocks
 #######################################
 
-function ensure_target_dir() {
+ensure_target_dir() {
   local target="$1"
   if [[ -e "$target" && ! -d "$target" ]]; then
     log_error "Path exists but is not a directory: $target"
@@ -78,7 +78,7 @@ function ensure_target_dir() {
   fi
 }
 
-function set_directory_permissions() {
+set_directory_permissions() {
   local target="$1"
   log_info "Setting directory permissions '$DIR_MODE' on '$target'"
   chmod "$DIR_MODE" "$target"
@@ -86,7 +86,7 @@ function set_directory_permissions() {
 
 # Echoes the required mode for a reserved SSH filename; returns non-zero if the
 # name is not reserved (so callers fall through to the public/private heuristics).
-function reserved_file_mode() {
+reserved_file_mode() {
   case "$1" in
     config | authorized_keys | authorized_keys2) print -r -- 600 ;;
     known_hosts | known_hosts.old) print -r -- 644 ;;
@@ -94,31 +94,32 @@ function reserved_file_mode() {
   esac
 }
 
-function process_reserved_file() {
+process_reserved_file() {
   local file="$1"
   local mode="$2"
   log_info "[RESERVED_FILE] '$file' -> chmod $mode"
   chmod "$mode" "$file"
 }
 
-function process_public_key() {
+process_public_key() {
   local file="$1"
   log_info "[PUBLIC KEY] '$file' -> chmod $PUBLIC_KEY_MODE"
   chmod "$PUBLIC_KEY_MODE" "$file"
 }
 
-function process_private_key() {
+process_private_key() {
   local file="$1"
   log_info "[PRIVATE KEY] '$file' -> chmod $PRIVATE_KEY_MODE"
   chmod "$PRIVATE_KEY_MODE" "$file"
 }
 
-function scan_and_fix_files() {
+scan_and_fix_files() {
   local target="$1"
   local file base mode
   log_info "Normalizing permissions for files in: '$target'"
 
-  for file in "$target"/*; do
+  # (N): an empty folder matches nothing instead of being an error.
+  for file in "$target"/*(N); do
     # Skip anything that isn't a real regular file. The -L guard skips symlinks
     # (e.g. a stowed ~/.ssh/config); without it chmod would follow the link and
     # silently re-perm the tracked file in the dotfiles repo.
@@ -138,7 +139,7 @@ function scan_and_fix_files() {
 # Main
 #######################################
 
-function main() {
+main() {
   local target_dir
   target_dir="${1:-${DEFAULT_SSH_DIR}}"
   log_info "Starting SSH permission normalization for ssh directory: '$target_dir'"

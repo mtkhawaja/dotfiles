@@ -1,0 +1,16 @@
+{
+  "name": "bash-lsp",
+  "description": "Bash language server for this repo's shell scripts; reports shellcheck findings as you edit",
+  "version": "1.0.0",
+  "author": { "name": "Muneeb Khawaja" },
+  "lspServers": {
+    "bash": {
+      "command": "npx",
+      "args": ["--yes", "bash-language-server@5.8.1", "start"],
+      "extensionToLanguage": {
+        ".sh": "shellscript",
+        ".bash": "shellscript"
+      }
+    }
+  }
+}

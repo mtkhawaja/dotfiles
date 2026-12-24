@@ -64,6 +64,7 @@ to_ssh_url() {
       # Drop the scheme, split host from path at the first '/', rejoin as SSH.
       local rest="${url#https://}"
       local host="${rest%%/*}"
+      host="${host##*@}" # drop a login, as in https://user:token@host/
       local path="${rest#*/}"
       printf 'git@%s:%s\n' "${host}" "${path}"
       ;;

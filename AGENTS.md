@@ -21,7 +21,7 @@ retains backups for manual recovery. It then creates a git-ignored `.secrets` (m
 It defaults to stowing: `zsh`, `bin`, `nvim`, `tmux`, `git`, `aerospace`, `ccstatusline`, `ghostty`, `rex`, `claude`.
 Supports overrides (`DOTFILES_HOME`, `STOW_FOLDERS`, `CONFIG_FILES_TO_REMOVE`); Stow always targets `$HOME`. The
 gnupg (`gnupg-macos` / `gnupg-linux`, selected by OS) and `ssh` packages are installed by dedicated
-functions (`configureGpgAgent`, `configureSshConfig`) rather than `STOW_FOLDERS`, so `~/.gnupg` /
+functions (`configure_gpg_agent`, `configure_ssh_config`) rather than `STOW_FOLDERS`, so `~/.gnupg` /
 `~/.ssh` stay real dirs instead of being folded into symlinks.
 
 **Aim for idempotent operations.** Setup scripts and tools (`setup.sh`, `git account`) must be safe to
@@ -31,17 +31,45 @@ own lines, and pick up where an interrupted run stopped. Test it by running twic
 ## Checks
 
 ```bash
-./scripts/check.sh lint    # shellcheck (bash) + zsh -n + markdownlint + JSON parse; same as CI
-./scripts/check.sh static  # syntax/JSON only; no shellcheck or npx needed
-./scripts/check.sh test    # unit tests in tests/ (stdlib unittest); needs git, ssh-agent, ssh-keygen
+./scripts/check.sh lint         # shellcheck (bash) + shfmt + zsh -n + markdownlint + ruff + pyright + JSON; same as CI
+./scripts/check.sh python       # ruff + pyright only
+./scripts/check.sh static       # syntax/JSON only; no shellcheck, npx or uvx needed
+./scripts/check.sh test         # all unit tests, in parallel; needs git, stow, zsh, ssh-agent, ssh-keygen
+./scripts/check.sh test signing # only tests whose name contains "signing"
 ```
 
-`tests/` covers the Python utilities black-box, never touching real config:
-`test_git_account.py` uses a throwaway `HOME` (copies of the tracked git/SSH config) and a scratch
-`ssh-agent`; `test_aws_creds_to_default.py` fakes the clipboard with stub tools on `PATH`.
+While working, run the matching tests and `check.sh python`; before committing, run `lint` and the full
+`test` (they are independent, so run them at the same time). ruff and pyright settings are in
+`pyproject.toml`, their pinned versions in `check.sh`.
 
-shellcheck can't parse zsh, so `.zshenv`, `.zshrc`, and zsh-shebang files are validated with `zsh -n`
-only. markdownlint config is `.markdownlint-cli2.jsonc` (line length off; `nvim/` and `docs/superpowers/`
+Language servers, for this repo only: pyright (enabled in `.claude/settings.json`; needs
+`pyright-langserver` on PATH, `uv tool install pyright`) and bash (the `.claude/skills/bash-lsp` plugin;
+runs through `npx`, `.sh` and `.bash` files only). zsh has none.
+
+**Stowed files are live.** `~/.gitconfig`, `~/.zshrc`, `~/.claude/settings.json` and the rest are symlinks
+into this repo, so an edit here takes effect on this machine at once. Never test `setup.sh` or `git
+account` against the real `$HOME`: clone the repo into a temporary directory and set `HOME` (and
+`DOTFILES_HOME`) to it.
+
+`tests/` covers the utilities, `setup.sh` and the zsh config black-box, never touching real config:
+`test_git_account.py` uses a throwaway `HOME` (copies of the tracked git/SSH config) and a scratch
+`ssh-agent`; `test_aws_creds_to_default.py` fakes the clipboard with stub tools on `PATH`;
+`test_setup.py` runs `setup.sh` twice on a copy of the repo; `test_zsh.py` starts real shells;
+`test_check.py` runs `check.sh` on a small repo with stub linters.
+
+**Every script needs tests**, whether bash, zsh or Python: add or update them in the same commit as the
+script. `foo-bar.sh` is tested in `tests/test_foo_bar.py`; `check.sh lint`, and so CI, fails without it. Write them in Python `unittest`, run the real script, check its results (files, exit code,
+output), and confirm the test fails when the script is broken.
+
+**Shells**: zsh for everything interactive (no `.bashrc`), bash for scripts, which must run on macOS's
+bash 3.2 (no `mapfile`, `declare -A`, `${var,,}`...). Both follow the
+[Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html) with one in-house change:
+lines may be up to 120 characters, not 80. `check.sh lint` enforces the layout (`shfmt -i 2 -ci -bn`, plus
+`-ln zsh` for zsh), `[[ ]]`, the line limit, `lower_snake_case()` function names without the `function`
+keyword, and common bash 4+ features. The rest of the guide is up to you.
+
+shellcheck can't parse zsh, so zsh files get shfmt, `zsh -n` and the startup tests in `tests/test_zsh.py`
+instead. markdownlint config is `.markdownlint-cli2.jsonc` (line length off; `nvim/` and `docs/superpowers/`
 ignored). CI (`.github/workflows/ci.yml`) runs the same script with a pinned shellcheck.
 
 ## Package Layout
@@ -55,7 +83,7 @@ ignored). CI (`.github/workflows/ci.yml`) runs the same script with a pinned she
 | `rex/`          | `~/.config/rex/init.lua`               | Rex terminal multiplexer; stowed with `--no-folding` so runtime files stay out of the repo |
 | `tmux/`         | `~/.tmux.conf`                         | Minimal config; always launched with `-2` flag for 256-color                       |
 | `nvim/`         | `~/.config/nvim/`                      | Git submodule pointing to `https://github.com/mtkhawaja/nvim-config.git`           |
-| `gnupg-macos/`, `gnupg-linux/` | `~/.gnupg/gpg-agent.conf`     | GPG agent config; OS-appropriate package picked by `configureGpgAgent` (differ only in `pinentry-program`) |
+| `gnupg-macos/`, `gnupg-linux/` | `~/.gnupg/gpg-agent.conf`     | GPG agent config; OS-appropriate package picked by `configure_gpg_agent` (differ only in `pinentry-program`) |
 | `bin/`          | `~/.local/bin/`                        | Custom shell scripts; `utility/` scripts are on `$PATH` via `.zshenv`              |
 | `ccstatusline/` | `~/.config/ccstatusline/settings.json` | Claude Code status line config (ccstatusline)                                      |
 | `claude/`       | `~/.claude/` (selected files)          | Portable Claude Code config; see below — secrets deliberately excluded             |
@@ -87,7 +115,7 @@ agent. The tracked `config` pins `Host github.com` (personal) to its key with
 `config` starts with `Include ~/.ssh/config.d/*.conf`: private entries (account aliases like
 `github.com-<name>`, servers) go there, git-ignored. Details: `ssh/.ssh/config.d/README.md`.
 
-`configureSshConfig` in `setup.sh` (not Stow) keeps `~/.ssh` a real 700 dir and symlinks each
+`configure_ssh_config` in `setup.sh` (not Stow) keeps `~/.ssh` a real 700 dir and symlinks each
 top-level entry (`config`, `*.pub`, `config.d`) inside it, never overwriting an existing file.
 
 ### Claude Code package (`claude/`)
