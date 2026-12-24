@@ -18,11 +18,15 @@ whose contents get symlinked into `$HOME`.
 (mode 0700), and dry-runs Stow. A failed preflight restores the configs; successful preflight
 retains backups for manual recovery. It then creates a git-ignored `.secrets` (mode 0600) from
 `.secrets.example` if absent; `zsh/.zshenv` sources it so exported tokens reach every shell.
-It defaults to stowing: `zsh`, `bin`, `nvim`, `tmux`, `git`, `aerospace`, `ccstatusline`, `ghostty`, `claude`.
+It defaults to stowing: `zsh`, `bin`, `nvim`, `tmux`, `git`, `aerospace`, `ccstatusline`, `ghostty`, `rex`, `claude`.
 Supports overrides (`DOTFILES_HOME`, `STOW_FOLDERS`, `CONFIG_FILES_TO_REMOVE`); Stow always targets `$HOME`. The
 gnupg (`gnupg-macos` / `gnupg-linux`, selected by OS) and `ssh` packages are installed by dedicated
 functions (`configureGpgAgent`, `configureSshConfig`) rather than `STOW_FOLDERS`, so `~/.gnupg` /
 `~/.ssh` stay real dirs instead of being folded into symlinks.
+
+**Aim for idempotent operations.** Setup scripts and tools (`setup.sh`, `git account`) must be safe to
+re-run: check the current state first, change only what differs, never duplicate or overwrite the user's
+own lines, and pick up where an interrupted run stopped. Test it by running twice and comparing the files.
 
 ## Checks
 
@@ -48,6 +52,7 @@ ignored). CI (`.github/workflows/ci.yml`) runs the same script with a pinned she
 | `git/`          | `~/.gitconfig`, `~/.gitignore_global`  | Personal config tracked; work identity via `includeIf` from git-ignored `~/.gitconfig.d/` — see below |
 | `aerospace/`    | `~/.aerospace.toml`                    | AeroSpace tiling WM; workspaces named by purpose, app-id rules auto-assign windows |
 | `ghostty/`      | `~/.config/ghostty/`                   | XDG path; stowed via standard `setup.sh` like all other packages                   |
+| `rex/`          | `~/.config/rex/init.lua`               | Rex terminal multiplexer; stowed with `--no-folding` so runtime files stay out of the repo |
 | `tmux/`         | `~/.tmux.conf`                         | Minimal config; always launched with `-2` flag for 256-color                       |
 | `nvim/`         | `~/.config/nvim/`                      | Git submodule pointing to `https://github.com/mtkhawaja/nvim-config.git`           |
 | `gnupg-macos/`, `gnupg-linux/` | `~/.gnupg/gpg-agent.conf`     | GPG agent config; OS-appropriate package picked by `configureGpgAgent` (differ only in `pinentry-program`) |
@@ -58,10 +63,11 @@ ignored). CI (`.github/workflows/ci.yml`) runs the same script with a pinned she
 
 ### Git package (`git/`)
 
-`~/.gitconfig` defaults to the tracked personal identity (`.gitconfig.d/personal.config`) and
-includes, last so they win: an optional git-ignored `local.config` (machine overrides; `setup.sh`
-moves a pre-existing `~/.gitconfig` there), `personal.config` again for `github.com` remotes, and
-git-ignored `accounts.config`. Other accounts are added with `git account add <name>
+`~/.gitconfig` deliberately sets **no default identity** (`user.useConfigOnly`): commits outside a
+selected folder or remote fail instead of using the wrong account. It includes, last so they win: an
+optional git-ignored `local.config` (machine overrides; `setup.sh` moves a pre-existing `~/.gitconfig`
+there and warns if it sets an identity), git-ignored `accounts.config`, and the tracked
+`personal.config` for `~/source-code/personal/` only. Other accounts are added with `git account add <name>
 <github|gitlab|bitbucket|host> <email>` (`git-account.py` in `bin/` utility), which writes the
 identity, an SSH entry and `includeIf` rules (folder `~/source-code/<name>/` plus remote), then
 self-checks them. Details: `git/.gitconfig.d/README.md`.

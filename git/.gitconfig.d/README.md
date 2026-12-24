@@ -1,18 +1,44 @@
 # `~/.gitconfig.d/` — git identities
 
-The tracked `~/.gitconfig` defaults to the **personal** identity. Other accounts
-(GitHub orgs, Bitbucket, GitLab, self-hosted) take over per repo, selected by
-folder or remote. Everything here except `personal.config`, the sample and this README
+There is **no default identity**. The personal one applies only under
+`~/source-code/personal/`; other accounts (GitHub orgs, Bitbucket, GitLab,
+self-hosted) are selected by folder or remote. Anywhere else, `git commit` fails with
+"Author identity unknown" rather than using the wrong account. Everything here except `personal.config`, the sample and this README
 is git-ignored.
 
 | File | Purpose |
 |---|---|
-| `personal.config` | Personal identity (tracked): the default, and forced for `github.com` remotes |
-| `local.config` | Optional machine overrides, e.g. a different default identity |
+| `personal.config` | Personal identity (tracked), used only under `~/source-code/personal/` |
+| `local.config` | Optional machine overrides. Don't set `[user]` here: it would be a default everywhere |
 | `<name>.config` | One account's `[user]` identity |
 | `accounts.config` | The `includeIf` rules that select each account; managed by `git account` (sample: `accounts.config.example`) |
 
-`~/.gitconfig` includes them in that order, and later ones win.
+`~/.gitconfig` includes `local.config`, then `accounts.config`, then
+`personal.config` (for its folder only); later ones win.
+
+## Other folders
+
+To use an identity in another folder, add a rule to the end of `accounts.config`, below
+the generated `# >>>` blocks:
+
+```ini
+[includeIf "gitdir:~/.dotfiles/"]
+    path = ~/.gitconfig.d/personal.config
+```
+
+The trailing slash matters: without it the rule never matches. Rules for folders inside
+`~/source-code/personal/` have no effect: everything there is personal.
+
+## New machine
+
+After `./setup.sh`, open a new shell and run `git account setup`. It walks through
+removing a leftover default identity, adding accounts, using the personal identity in
+`~/.dotfiles`, and pointing existing repos at an account's SSH alias. It asks before
+each change, skips what's already done, and writes only to git-ignored files and the
+repos it lists.
+
+An account's SSH key must already be in the machine's agent (`ssh-add -L`): unlock
+Bitwarden where it's installed, otherwise `ssh-add` the key.
 
 ## Accounts
 
@@ -53,6 +79,6 @@ git config --show-origin --get user.email   # which file supplied the identity
 
 ## Signing keys
 
-Accounts inherit `user.signingkey` from `personal.config` unless their
-`<name>.config` sets one. Nothing is signed automatically (`commit.gpgsign` is
-unset); set an account's own key before enabling signing for it.
+Each account signs with the `user.signingkey` in its own `<name>.config`; none is
+inherited from `personal.config`. Nothing is signed automatically (`commit.gpgsign`
+is unset); set an account's own key before enabling signing for it.

@@ -84,7 +84,7 @@ function stowDotfiles() {
     logPending "Attempting restow: '${folder}'"
     local stow_options=()
     # Keep application runtime state outside the repo on a fresh install.
-    if [[ "$folder" == "claude" ]]; then
+    if [[ "$folder" == "claude" || "$folder" == "rex" ]]; then
       stow_options+=(--no-folding)
     fi
     stow --target="$HOME" --restow "${stow_options[@]}" "${folder}" || logFailureAndExit "Failed to stow: '${folder}'"
@@ -162,18 +162,22 @@ function configureSshConfig() {
 
 # Migrate a pre-existing ~/.gitconfig (backed up this run) into the git-ignored
 # ~/.gitconfig.d/local.config, which the tracked ~/.gitconfig includes, so the
-# machine's own identity and settings survive. A missing local.config is fine.
+# machine's own settings survive. A missing local.config is fine. Warn if it sets
+# an identity: ~/.gitconfig has no default one, and this would become it.
 function configureGitLocalConfig() {
   local local_config="$HOME/.gitconfig.d/local.config" i
 
-  [[ -e "$local_config" || -L "$local_config" ]] && return 0
   for i in "${!BACKUP_ORIGINALS[@]}"; do
+    [[ -e "$local_config" || -L "$local_config" ]] && break
     if [[ "${BACKUP_ORIGINALS[i]}" == "$HOME/.gitconfig" ]]; then
       (umask 077; set -o noclobber; cat "${BACKUP_PATHS[i]}" > "$local_config") ||
         logFailureAndExit "Failed to create '${local_config}'"
       logSuccess "Migrated your previous ~/.gitconfig to '${local_config}'"
     fi
   done
+  if [[ -f "$local_config" ]] && git -C / config --file "$local_config" --includes --get-regexp '^(user|author|committer)\.email$' >/dev/null; then
+    logInfo "WARNING: '${local_config}' sets a git identity for every folder. Run 'git account setup' in a new shell to fix it."
+  fi
 }
 
 function main() {
@@ -192,6 +196,7 @@ function main() {
       "$HOME/.gitignore_global"
       "$HOME/.claude/settings.json"
       "$HOME/.config/ccstatusline/settings.json"
+      "$HOME/.config/rex/init.lua"
     )
   fi
 
@@ -205,6 +210,7 @@ function main() {
       "aerospace"
       "ccstatusline"
       "ghostty"
+      "rex"
       "claude"
     )
   fi
@@ -254,6 +260,9 @@ function main() {
   configureSshConfig "${DOTFILES_HOME}"
 
   logSuccess "Dotfiles setup completed successfully!"
+  if [[ ! -e "$HOME/.gitconfig.d/accounts.config" ]]; then
+    logInfo "Next: open a new shell and run 'git account setup' to choose which git identity each folder uses."
+  fi
   return 0
 }
 

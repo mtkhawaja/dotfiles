@@ -1,0 +1,2 @@
+-- Rex config, migrated from tmux (~/.tmux.conf) and Ghostty.
+-- Neither source binds any keys; no bindings to migrate.

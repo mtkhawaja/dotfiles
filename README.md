@@ -49,6 +49,7 @@ Keep new config portable, or guard it with `[[ "$OSTYPE" == darwin* ]]`.
 | `tmux`         | `~/.tmux.conf`                         | Minimal tmux config                                      |
 | `aerospace`    | `~/.aerospace.toml`                    | AeroSpace tiling WM (macOS); [aerospace/README.md](aerospace/README.md) |
 | `ghostty`      | `~/.config/ghostty/`                   | Ghostty terminal                                         |
+| `rex`          | `~/.config/rex/init.lua`               | Rex terminal multiplexer                                 |
 | `ccstatusline` | `~/.config/ccstatusline/settings.json` | Claude Code status line                                  |
 | `claude`       | `~/.claude/` (selected files)          | Portable Claude Code config (no secrets)                 |
 | `gnupg-macos`, `gnupg-linux` | `~/.gnupg/gpg-agent.conf` | GPG agent; picked by OS                                 |

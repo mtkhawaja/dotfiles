@@ -1,7 +1,8 @@
-# Default identity everywhere: personal. Machine and per-account overrides are
-# included at the end of this file.
-[include]
-    path = ~/.gitconfig.d/personal.config
+# No default identity, on purpose: outside the folders and remotes selected at the
+# end of this file, commits fail instead of silently using the wrong account.
+# useConfigOnly also stops git from guessing <login>@<hostname>.
+[user]
+    useConfigOnly = true
 
 [core]
 	editor = nvim
@@ -93,19 +94,17 @@
 # skipped silently. See ~/.gitconfig.d/README.md.
 #
 # 1. Machine overrides (git-ignored; optional). setup.sh moves a pre-existing
-#    ~/.gitconfig here. Put anything this machine needs differently in it, e.g. a
-#    different default identity:  [user] email = me@corp.com
+#    ~/.gitconfig here. Put anything this machine needs differently in it, but no
+#    [user] identity: that would be a default everywhere.
 [include]
     path = ~/.gitconfig.d/local.config
 
-# 2. github.com remotes are personal even if local.config changed the default.
-[includeIf "hasconfig:remote.*.url:git@github.com:*/**"]
-    path = ~/.gitconfig.d/personal.config
-[includeIf "hasconfig:remote.*.url:https://github.com/**"]
-    path = ~/.gitconfig.d/personal.config
-
-# 3. Other accounts (GitHub orgs, Bitbucket, ...), each selected by its folder
-#    (~/source-code/<name>/), SSH alias, or URL patterns. Git-ignored; managed by
-#    `git account` (see ~/.gitconfig.d/README.md).
+# 2. Other accounts (GitHub orgs, Bitbucket, ...), each selected by its folder
+#    (~/source-code/<name>/), SSH alias, or URL patterns, plus any folders added
+#    by hand. Git-ignored; managed by `git account` (see ~/.gitconfig.d/README.md).
 [include]
     path = ~/.gitconfig.d/accounts.config
+
+# 3. Personal: every repo in this folder, whatever its remote, so it comes last.
+[includeIf "gitdir:~/source-code/personal/"]
+    path = ~/.gitconfig.d/personal.config

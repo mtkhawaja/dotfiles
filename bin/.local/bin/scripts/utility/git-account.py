@@ -4,10 +4,11 @@
 # Also available as `git account` (alias in ~/.gitconfig).
 #
 # Why:
-#   The tracked ~/.gitconfig defaults to the personal identity. Other accounts
-#   (GitHub orgs, Bitbucket, GitLab, self-hosted) each need an identity, an SSH
-#   entry pinned to the right key, and includeIf rules — tedious and easy to get
-#   subtly wrong by hand, and wrong in the worst way: silently, with the wrong email.
+#   The tracked ~/.gitconfig has no default identity: the personal one applies only
+#   under ~/source-code/personal/. Other accounts (GitHub orgs, Bitbucket, GitLab,
+#   self-hosted) each need an identity, an SSH entry pinned to the right key, and
+#   includeIf rules — tedious and easy to get subtly wrong by hand, and wrong in the
+#   worst way: silently, with the wrong email.
 #
 # What:
 #   Each account <name> ties together:
@@ -23,6 +24,10 @@
 #     alias  only remotes using the SSH alias <host>-<name>, e.g.
 #            git@github.com-acme:org/repo.git. For a host shared by several
 #            accounts. Default for github, gitlab, and self-hosted.
+#
+#   `setup` walks through a new machine: drops a default identity left in
+#   local.config, adds accounts, covers ~/.dotfiles, and points existing repos at
+#   the account's SSH alias. It asks before each change and is safe to re-run.
 #
 #   `add` finishes with a self-check: a throwaway repo per rule must resolve to
 #   the new identity, and `ssh -G` must resolve to the right host and key.
@@ -42,7 +47,8 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -55,11 +61,18 @@ SSH_DIR = HOME / ".ssh"
 SSH_DIR_D = SSH_DIR / "config.d"
 ACCOUNTS = GIT_DIR_D / "accounts.config"
 SOURCE_ROOT = HOME / "source-code"
+LOCAL = GIT_DIR_D / "local.config"
+PERSONAL = GIT_DIR_D / "personal.config"
+DOTFILES = HOME / ".dotfiles"
+BITWARDEN = HOME / "Library/Containers/com.bitwarden.desktop"  # same test as .zshenv
 
 BEGIN = "# >>> account: "
 END = "# <<< account: "
+FOLDERS_BEGIN = "# >>> account folders (generated; after every remote rule, so the folder wins)"
+FOLDERS_END = "# <<< account folders"
 INCLUDE_IF = re.compile(r'^\[includeIf "(.*)"\]$')
 
+RESERVED = ("local", "accounts")  # <name>.config would be one of the tool's own files
 NAME_RE = re.compile(r"[A-Za-z0-9_]+")
 HOST_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+")
 EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+")
@@ -70,6 +83,13 @@ GIT_REPO_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
 
 class AccountError(Exception):
     """A user-facing failure; reported as `git-account: <message>` with exit status 1."""
+
+
+class Cancelled(AccountError):
+    """The user ended a prompt (Ctrl-D)."""
+
+    def __init__(self) -> None:
+        super().__init__("cancelled")
 
 
 @dataclass(frozen=True)
@@ -128,13 +148,18 @@ def run(*args: str, cwd: Path | None = None, check: bool = False) -> subprocess.
 
 def write_file(path: Path, text: str, mode: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
-    path.chmod(mode)
+    # Restricted before any content is written: it may be private.
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "w") as f:
+        os.fchmod(f.fileno(), mode)
+        f.write(text)
 
 
 def resolve_provider(name: str) -> Provider:
     if name in PROVIDERS:
         return PROVIDERS[name]
+    for provider in PROVIDERS.values():
+        if name.lower() in (provider.web, provider.ssh_host):
+            return provider
     if HOST_RE.fullmatch(name):  # self-hosted SSH host, e.g. git.corp.com
         return Provider(name, name, name.split(".")[0], "alias")
     raise AccountError(f"unknown provider '{name}' (github, gitlab, bitbucket, or a host name)")
@@ -197,16 +222,38 @@ def blocks() -> dict[str, list[str]]:
     return {name: lines[begin + 1 : end] for name, (begin, end) in parse_blocks(lines).items()}
 
 
-def set_block(name: str, rules: Sequence[str] | None) -> None:
-    """Replaces account name's block in place (appends if new; removes if rules is None)."""
+def folder_rule(name: str) -> list[str]:
+    return [f'[includeIf "gitdir:~/source-code/{name}/"]', f"    path = ~/.gitconfig.d/{name}.config"]
+
+
+def arrange(name: str = "", rules: Sequence[str] | None = None) -> list[str]:
+    """accounts.config's lines, with account name's block set to rules (dropped if None).
+
+    Later rules win, so the order is: the accounts' blocks, their folder rules again
+    (else a later account's remote rules would override an earlier folder), then
+    hand-written lines. Lines above the first block stay there.
+    """
     lines = read_lines()
-    span = parse_blocks(lines).get(name)
-    block = [] if rules is None else [BEGIN + name, *rules, END + name]
-    if span:
-        begin, end = span
-        lines[begin : end + 1] = block
+    if FOLDERS_BEGIN in lines:
+        if FOLDERS_END not in lines:
+            raise AccountError(f"{tilde(ACCOUNTS)}: '{FOLDERS_BEGIN}' is missing its end marker")
+        del lines[lines.index(FOLDERS_BEGIN) : lines.index(FOLDERS_END) + 1]
+    spans = parse_blocks(lines)
+    first = min((begin for begin, _ in spans.values()), default=0)
+    managed = {i for begin, end in spans.values() for i in range(begin, end + 1)}
+    by_hand = [line for i, line in enumerate(lines) if i >= first and i not in managed]
+    accounts = {account: lines[begin : end + 1] for account, (begin, end) in spans.items()}
+    if rules is not None:
+        accounts[name] = [BEGIN + name, *rules, END + name]
     else:
-        lines += block
+        accounts.pop(name, None)
+    folders = [line for account in accounts for line in folder_rule(account)]
+    if folders:
+        folders = [FOLDERS_BEGIN, *folders, FOLDERS_END]
+    return [*lines[:first], *(line for block in accounts.values() for line in block), *folders, *by_hand]
+
+
+def write_accounts(lines: Sequence[str]) -> None:
     tmp = ACCOUNTS.with_suffix(".tmp")
     write_file(tmp, "\n".join(lines) + "\n" if lines else "", 0o600)
     tmp.replace(ACCOUNTS)
@@ -263,7 +310,7 @@ def pick_key(key_hint: str | None, *, allow_none: bool) -> str | None:
     try:
         choice = input("> ").strip()
     except EOFError:
-        raise AccountError("cancelled") from None
+        raise Cancelled from None
     if allow_none and choice == "0":
         return None
     if not choice.isdigit() or not 1 <= int(choice) <= len(keys):
@@ -327,21 +374,42 @@ def write_ssh_conf(
 # --- git ---
 
 
-def default_user_name() -> str:
-    """The machine's default user.name (personal.config, or local.config's override).
+def personal_user_name() -> str:
+    """personal.config's user.name; read directly, since ~/.gitconfig has no default identity."""
+    return config_name(PERSONAL)
 
-    --includes because ~/.gitconfig gets the name from an include; run outside any
-    repo so the current repo's includeIf rules (e.g. a work identity) don't apply.
+
+def config_name(config: Path) -> str:
+    return run("git", "config", "--file", str(config), "user.name").stdout.strip()
+
+
+def effective_email(*source: str, cwd: Path | None = None) -> str:
+    """The email commits would use: author.email and committer.email override user.email.
+
+    Both are returned, as `author / committer`, if they differ.
     """
-    with tempfile.TemporaryDirectory() as outside:
-        return run("git", "config", "--global", "--includes", "user.name", cwd=Path(outside)).stdout.strip()
+
+    def get(key: str) -> str:
+        return run("git", "config", *source, key, cwd=cwd).stdout.strip()
+
+    user = get("user.email")
+    emails = (get("author.email") or user, get("committer.email") or user)
+    return " / ".join(dict.fromkeys(e for e in emails if e))
+
+
+def repo_email(repo: Path) -> str:
+    return effective_email(cwd=repo)
+
+
+def config_email(config: Path) -> str:
+    return effective_email("--file", str(config))
 
 
 def resolved_email(repo_dir: Path, url: str) -> str:
-    """The user.email git resolves for a fresh repo in repo_dir with remote url."""
+    """The email git resolves for a fresh repo in repo_dir with remote url."""
     run("git", "init", "-q", cwd=repo_dir, check=True)
     run("git", "remote", "add", "origin", url, cwd=repo_dir, check=True)
-    return run("git", "config", "user.email", cwd=repo_dir).stdout.strip()
+    return repo_email(repo_dir)
 
 
 # --- self-check ---
@@ -396,6 +464,24 @@ def check_ssh(hosts: Sequence[str], provider: Provider, identity: str | None) ->
 # --- commands ---
 
 
+def check_name(name: str) -> None:
+    if not NAME_RE.fullmatch(name):
+        raise AccountError(f"account name must be letters, digits or _ (got '{name}')")
+    # Compared ignoring case: macOS disks usually do, so `Work` and `work` share files.
+    if name.lower() == "personal":
+        raise AccountError("'personal' is the tracked personal identity; edit personal.config instead")
+    if name.lower() in RESERVED:
+        raise AccountError(f"'{name}' is reserved")
+    for other in blocks():
+        if name != other and name.lower() == other.lower():
+            raise AccountError(f"'{name}' differs from '{other}' only by case")
+
+
+def check_email(email: str) -> None:
+    if not EMAIL_RE.fullmatch(email):
+        raise AccountError(f"'{email}' is not an email address")
+
+
 def add(
     name: str,
     provider_name: str,
@@ -407,12 +493,8 @@ def add(
     urls: Sequence[str],
 ) -> bool:
     """Adds or updates an account; returns whether the self-check passed."""
-    if not NAME_RE.fullmatch(name):
-        raise AccountError(f"account name must be letters, digits or _ (got '{name}')")
-    if name == "personal":
-        raise AccountError("'personal' is the tracked default identity; edit personal.config instead")
-    if not EMAIL_RE.fullmatch(email):
-        raise AccountError(f"'{email}' is not an email address")
+    check_name(name)
+    check_email(email)
     bad_urls = [url for url in urls if re.search(r'[\s"\\]', url)]
     if bad_urls:
         raise AccountError(f"--url pattern must not contain spaces, quotes or backslashes: {bad_urls[0]}")
@@ -420,8 +502,8 @@ def add(
     match = match or provider.match
     plan = make_plan(name, provider, match)
 
-    include = f"    path = ~/.gitconfig.d/{name}.config"
-    rules = [f'[includeIf "gitdir:~/source-code/{name}/"]', include]
+    rules = folder_rule(name)
+    include = rules[1]
     for pattern in (*plan.patterns, *urls):
         rules += [f'[includeIf "hasconfig:remote.*.url:{pattern}"]', include]
 
@@ -442,12 +524,12 @@ def add(
     if not config.exists():
         write_file(config, f"# Private — git-ignored. Identity for the {name} account.\n", 0o600)
     run("git", "config", "--file", str(config), "user.email", email, check=True)
-    user_name = user_name or default_user_name()
+    user_name = user_name or config_name(config) or personal_user_name()
     if user_name:
         run("git", "config", "--file", str(config), "user.name", user_name, check=True)
     say("wrote", tilde(config))
 
-    set_block(name, rules)
+    write_accounts(arrange(name, rules))
     say("wrote", f"{tilde(ACCOUNTS)} (rules for '{name}')")
     (SOURCE_ROOT / name).mkdir(parents=True, exist_ok=True)
 
@@ -460,7 +542,7 @@ def add(
 def remove(name: str, *, purge: bool) -> None:
     if name not in blocks():
         raise AccountError(f"no account '{name}'")
-    set_block(name, None)
+    write_accounts(arrange(name))
     say("removed", f"rules for '{name}' from {tilde(ACCOUNTS)}")
 
     # Only key files this script generates (<name>_<slug>.pub; slugs have no `_`, so
@@ -494,11 +576,309 @@ def list_accounts() -> None:
         print(f"    ssh: {ssh}")
 
 
+# --- setup: the guided mode ---
+
+# author.* and committer.* override every account's user.*; the signing key belongs to one account.
+IDENTITY_KEYS = (
+    "user.name", "user.email", "user.signingkey",
+    "author.name", "author.email", "committer.name", "committer.email",
+)  # fmt: skip
+EMAIL_KEYS = ("user.email", "author.email", "committer.email")
+NO_NAME = ", but no user.name: commits refused"
+
+
+def ask(prompt: str, check: Callable[[str], object], default: str = "") -> str:
+    """Prompts until check accepts the answer (it raises AccountError to refuse one)."""
+    while True:
+        try:
+            answer = input(f"{prompt}{f' [{default}]' if default else ''}: ").strip() or default
+        except EOFError:
+            raise Cancelled from None
+        try:
+            check(answer)
+        except AccountError as e:
+            print(f"  {e}")
+        else:
+            return answer
+
+
+def confirm(question: str, *, default: bool = True) -> bool:
+    while True:
+        try:
+            answer = input(f"{question} [{'Y/n' if default else 'y/N'}] ").strip().lower()
+        except EOFError:
+            raise Cancelled from None
+        if not answer:
+            return default
+        if answer in ("y", "yes", "n", "no"):
+            return answer.startswith("y")
+
+
+def check_new_name(name: str) -> None:
+    check_name(name)
+    if name in blocks():
+        raise AccountError(f"'{name}' is already set up; change it with `git account add {name} ...`")
+
+
+def repo_identity(repo: Path) -> str:
+    """The user.email git resolves in repo, noting a missing user.name; empty if none."""
+    email = repo_email(repo)
+    named = run("git", "config", "user.name", cwd=repo).stdout.strip()
+    return email if named or not email else f"{email}{NO_NAME}"
+
+
+def identity_in(folder: Path) -> str:
+    """repo_identity for a new repo in folder."""
+    with tempfile.TemporaryDirectory(dir=folder) as repo:
+        run("git", "init", "-q", cwd=Path(repo), check=True)
+        return repo_identity(Path(repo))
+
+
+def check_user_name(name: str) -> None:
+    if not name:
+        raise AccountError("a name is required")
+
+
+def config_true(config: Path, key: str) -> bool:
+    return run("git", "config", "--file", str(config), "--type=bool", key).stdout.strip() == "true"
+
+
+def setup_default_identity() -> str:
+    """Offers to drop local.config's identity; returns the user.name it had, if any."""
+    values = {k: run("git", "config", "--file", str(LOCAL), k).stdout.strip() for k in IDENTITY_KEYS}
+    keys = [k for k, value in values.items() if value]
+    signing = []
+    if values["user.signingkey"]:  # left on without its key, signing would make every commit fail
+        signing = [k for k in ("commit.gpgsign", "tag.gpgsign") if config_true(LOCAL, k)]
+        keys += signing
+    elif config_true(LOCAL, "commit.gpgsign"):
+        say("warn", f"{tilde(LOCAL)} signs commits but names no key; commits fail unless gpg has one for the")
+        print("        account's name and email. Otherwise set user.signingkey in its <name>.config")
+    if keys:
+        email = values["user.email"]
+        print(f"{tilde(LOCAL)} sets {f'{email} for every folder' if email else 'an identity'}: {', '.join(keys)}")
+    if keys and confirm("Remove it?"):
+        backup = LOCAL.with_name(f"local.config.{time.strftime('%Y%m%d-%H%M%S')}.bak")
+        write_file(backup, LOCAL.read_text(), 0o600)
+        for key in keys:
+            run("git", "config", "--file", str(LOCAL), "--unset-all", key, check=True)
+        say("removed", f"{', '.join(keys)} (backup: {tilde(backup)})")
+        if signing:
+            say("note", "signing is now off; to sign, set user.signingkey and commit.gpgsign in an account's <name>.config")
+        keys = []
+    if not keys:
+        # Also set by a file local.config includes, or by the system config: not ours to edit.
+        with tempfile.TemporaryDirectory() as outside:
+            origins = (run("git", "config", "--show-origin", k, cwd=Path(outside)).stdout.strip() for k in EMAIL_KEYS)
+            found = next((line for line in origins if line), "")
+        if found:
+            origin, _, email = found.partition("\t")
+            say("warn", f"git still uses {email} for every folder; remove it from {origin.removeprefix('file:')}")
+        else:
+            print("None set, as intended.")
+    return values["user.name"]
+
+
+def setup_accounts(user_name: str) -> bool:
+    """Adds accounts until the user is done; returns whether every one was added and passed."""
+    default_name = user_name or personal_user_name()
+    for name in blocks():
+        config = GIT_DIR_D / f"{name}.config"
+        if not config_email(config):
+            email = ask(f"{tilde(config)} has no user.email. Email", check_email)
+            run("git", "config", "--file", str(config), "user.email", email, check=True)
+        if not config_name(config):
+            author = ask(f"{tilde(config)} has no user.name. Your name for commits", check_user_name, default_name)
+            run("git", "config", "--file", str(config), "user.name", author, check=True)
+    # A file from before folder rules were repeated last; with one account they can't conflict.
+    outdated = len(blocks()) > 1 and FOLDERS_BEGIN not in read_lines()
+    if outdated and confirm("Make each account's folder win over other accounts' remote rules?"):
+        write_accounts(arrange())
+        say("wrote", tilde(ACCOUNTS))
+    failed: set[str] = set()
+    while True:
+        existing = blocks()
+        for name in existing:
+            print(f"{tilde(SOURCE_ROOT / name)}: {config_email(GIT_DIR_D / f'{name}.config') or 'no email'}")
+        if not confirm("Add another account?" if existing else "Add an account?", default=not existing):
+            return not failed
+        name = ask("Folder under ~/source-code", check_new_name, "" if "work" in existing else "work")
+        if not agent_keys() and not (SSH_DIR_D / f"{name}.conf").exists():
+            fix = (
+                "unlock Bitwarden and turn on its SSH agent in Settings"
+                if BITWARDEN.is_dir()
+                else "load one with `ssh-add ~/.ssh/<key>`"
+            )
+            say("error", f"no keys in the SSH agent; {fix}, then re-run `git account setup`")
+            return False
+        provider = ask("Provider (github, gitlab, bitbucket or a host)", resolve_provider)
+        # Another account already has every remote on that host, so tell them apart by alias.
+        claimed = any(claims_host(rules, resolve_provider(provider).ssh_host) for rules in existing.values())
+        author = ask("Your name for commits", check_user_name, default_name)
+        email = ask("Email", check_email)
+        try:
+            added = add(name, provider, email, key_hint=None, match="alias" if claimed else None, user_name=author, urls=())
+        except Cancelled:
+            raise
+        except AccountError as e:
+            say("error", str(e))
+            added = False
+        if added:
+            failed.discard(name)
+        else:
+            failed.add(name)
+
+
+def setup_dotfiles() -> bool:
+    personal = config_email(PERSONAL)
+    if not (DOTFILES / ".git").exists():
+        print(f"No repo at {tilde(DOTFILES)}; skipped.")
+    elif repo_email(DOTFILES) == personal:
+        print("Already uses your personal identity.")
+    elif local := [k for k in EMAIL_KEYS if run("git", "config", "--local", k, cwd=DOTFILES).stdout.strip()]:
+        say("warn", f"its own .git/config sets {', '.join(local)}, which overrides everything else")
+        print(f"To use your personal identity: git -C {tilde(DOTFILES)} config --unset {local[0]}, then re-run")
+        return False
+    elif confirm(f"Use your personal identity in {tilde(DOTFILES)}?"):
+        rule = [f'[includeIf "gitdir:{tilde(DOTFILES)}/"]', f"    path = {tilde(PERSONAL)}"]
+        lines = read_lines()
+        if rule[0] in lines:
+            say("warn", f"{tilde(ACCOUNTS)} already has that rule, but a later one wins; move it to the end")
+            return False
+        write_accounts([*lines, *rule])
+        got = repo_email(DOTFILES)
+        say("check" if got == personal else "FAIL", f"{tilde(DOTFILES)} -> {got or 'no email'}")
+        return got == personal
+    return True
+
+
+def find_repos(root: Path) -> Iterator[Path]:
+    """Repos up to three folders below root; doesn't look inside a repo."""
+    for folder, dirs, _ in os.walk(root):
+        path = Path(folder)
+        if ".git" in dirs:
+            yield path
+            dirs.clear()
+        elif len(path.relative_to(root).parts) >= 3:
+            dirs.clear()
+        else:
+            dirs[:] = sorted(d for d in dirs if d != "node_modules")
+
+
+def claims_host(rules: Sequence[str], host: str) -> bool:
+    """Whether an account's rules select it for remotes on this SSH host or alias."""
+    return f'[includeIf "hasconfig:remote.*.url:git@{host}:*/**"]' in rules
+
+
+def account_plan(name: str, rules: Sequence[str]) -> tuple[Provider, Plan] | None:
+    """The provider and plan `add` generated an account's rules from; None if they were edited beyond that."""
+    for rule in rules:
+        if m := re.search(r":git@([^:]+):\*/\*\*\"\]$", rule):  # the first pattern of every plan
+            host = m.group(1)
+            try:
+                provider = resolve_provider(host.removesuffix(f"-{name}"))
+            except AccountError:
+                return None
+            return provider, make_plan(name, provider, "alias" if host.endswith(f"-{name}") else "host")
+    return None
+
+
+def setup_remotes() -> bool:
+    """Checks each account's SSH entry, then offers to point its repos at its alias so ssh uses its key."""
+    ok = True
+    for name, rules in blocks().items():
+        generated = account_plan(name, rules)
+        if generated is None:
+            continue
+        provider, plan = generated
+        conf = SSH_DIR_D / f"{name}.conf"
+        identities = conf_values(conf, "IdentityFile") if conf.exists() else []
+        identity = identities[0] if len(identities) == 1 else None
+        for host in plan.hosts:
+            if not check_ssh([host], provider, identity):
+                ok = False  # switching remotes to a broken entry would break them
+                say("hint", f"to regenerate it, delete {tilde(conf)} and re-run `git account add {name} ...`")
+            elif host.endswith(f"-{name}"):
+                switch_remotes(name, provider, host)
+    return ok
+
+
+def switch_remotes(name: str, provider: Provider, alias: str) -> None:
+    hosts = "|".join(re.escape(h) for h in (provider.web, provider.ssh_host))
+    plain = re.compile(rf"((?:ssh://)?git@)(?:{hosts})(?=[:/])")
+    email = config_email(GIT_DIR_D / f"{name}.config")
+    changes = []
+    for repo in find_repos(SOURCE_ROOT / name):
+        if repo_email(repo) != email:
+            continue  # deliberately another identity, e.g. by a hand-written folder rule
+        urls = run("git", "config", "--local", "--get-regexp", r"^remote\..*\.(url|pushurl)$", cwd=repo)
+        for line in urls.stdout.splitlines():
+            key, _, url = line.partition(" ")
+            if plain.match(url):
+                changes.append((repo, key, url, plain.sub(rf"\g<1>{alias}", url, count=1)))
+    if not changes:
+        return
+    print(f"These in {tilde(SOURCE_ROOT / name)} don't use its SSH key:")
+    for repo, key, url, _ in changes:
+        print(f"    {tilde(repo)} ({key.split('.', 1)[1].rpartition('.')[0]}): {url}")
+    if confirm(f"Switch their remotes to {alias}?"):
+        for repo, key, url, new in changes:
+            run("git", "config", "--local", "--fixed-value", "--replace-all", key, new, url, cwd=repo, check=True)
+        say("updated", f"{len(changes)} remote(s)")
+
+
+def setup_result() -> bool:
+    """Prints what git resolves per folder; returns whether each is usable and there is no default."""
+    rows = []
+    usable = True
+    for name in ("personal", *blocks()):
+        folder = SOURCE_ROOT / name
+        if not folder.is_dir():
+            continue
+        who = identity_in(folder) or "none, commits refused"
+        expected = config_email(GIT_DIR_D / f"{name}.config")
+        if who != expected:
+            usable = False
+            if expected and not who.endswith("commits refused"):
+                who += f" (expected {expected})"
+        rows.append((tilde(folder), who))
+    if (DOTFILES / ".git").exists():
+        who = repo_identity(DOTFILES)
+        rows.append((tilde(DOTFILES), who or "none, commits refused"))
+        usable = usable and not who.endswith(NO_NAME)  # having none is fine: it may have been declined
+    default = identity_in(Path(tempfile.gettempdir())).removesuffix(NO_NAME)
+    rows.append(("anywhere else", f"{default} (default identity!)" if default else "none, commits refused"))
+    width = max(len(where) for where, _ in rows)
+    for where, who in rows:
+        print(f"{where:<{width}}  {who}")
+    return usable and not default
+
+
+def setup() -> bool:
+    """Walks through a machine's accounts; returns whether everything checks out."""
+    if not sys.stdin.isatty():
+        raise AccountError("setup asks questions, so it needs a terminal")
+    managed = run("git", "config", "--global", "--includes", "--type=bool", "user.useConfigOnly").stdout.strip()
+    if managed != "true":
+        raise AccountError("~/.gitconfig isn't the one from the dotfiles; run ./setup.sh first")
+    print("1/4 Default identity")
+    user_name = setup_default_identity()
+    print("\n2/4 Accounts")
+    accounts_ok = setup_accounts(user_name)
+    print("\n3/4 Dotfiles")
+    dotfiles_ok = setup_dotfiles()
+    print("\n4/4 Existing repos")
+    remotes_ok = setup_remotes()
+    print("\nResult")
+    return setup_result() and accounts_ok and dotfiles_ok and remotes_ok
+
+
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="git account",
         description="Manage git identities for extra accounts (GitHub orgs, Bitbucket, GitLab, self-hosted).",
         epilog="examples:\n"
+        "  git account setup\n"
         "  git account add work bitbucket me@corp.com\n"
         "  git account add acme github me@acme.com --key 'Acme (me)'\n"
         "  git account add oss gitlab me@example.com\n"
@@ -508,13 +888,15 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
+    commands.add_parser("setup", help="walk through setting up this machine (asks before each change)")
+
     add_cmd = commands.add_parser("add", help="add or update an account")
     add_cmd.add_argument("name", help="letters, digits or _; also the ~/source-code/<name>/ folder")
     add_cmd.add_argument("provider", help="github | gitlab | bitbucket | <self-hosted SSH host>")
     add_cmd.add_argument("email")
     add_cmd.add_argument("--key", help="SSH agent key (its `ssh-add -L` comment); prompted if omitted")
     add_cmd.add_argument("--match", choices=("host", "alias"), help="select by whole host or by SSH alias")
-    add_cmd.add_argument("--user-name", help="full name (default: the personal one)")
+    add_cmd.add_argument("--user-name", help="full name (default: the account's current one, else the personal one)")
     add_cmd.add_argument(
         "--url", action="append", default=[], help="extra `hasconfig:remote.*.url` glob, e.g. 'https://git.corp.com/**'"
     )
@@ -542,6 +924,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 urls=args.url,
             )
             return 0 if ok else 1
+        if args.command == "setup":
+            return 0 if setup() else 1
         if args.command == "remove":
             remove(args.name, purge=args.purge)
         else:

@@ -37,3 +37,8 @@
 [includeIf "hasconfig:remote.*.url:https://*@bitbucket.org/**"]
     path = ~/.gitconfig.d/work.config
 # <<< account: work
+
+# Added by hand: another folder for an existing identity (personal or an account).
+# The trailing slash matters: without it the rule never matches.
+[includeIf "gitdir:~/.dotfiles/"]
+    path = ~/.gitconfig.d/personal.config
