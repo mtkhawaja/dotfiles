@@ -60,12 +60,17 @@ Keep new config portable, or guard it with `[[ "$OSTYPE" == darwin* ]]`.
 
 ## Secrets
 
-Tokens go in `.secrets` at the repo root, which `~/.zshenv` sources in every shell. It is git-ignored; see
-`.secrets.example` for the supported variables. Machine-specific Claude Code settings and credentials
+Keep each credential with the tool that uses it, in this order of preference:
+
+1. The tool's own login (`gh auth login`, `glab auth login`...), ideally backed by the system keychain.
+2. The tool's own config file, readable only by you (mode 0600) and outside this repo.
+3. `.secrets` at the repo root, only when the tool accepts nothing but an environment variable. `~/.zshenv`
+   exports it to every shell, so every program you run can read it. It is git-ignored; see `.secrets.example`.
+
+ Machine-specific Claude Code settings and credentials
 stay in `~/.claude/settings.local.json` and `~/.claude.json`, which are never tracked.
 
-Prefer a CLI's own login over a token in `.secrets`. Log in once per machine; the token goes to the system
-keychain:
+For GitLab and SonarQube, log in once per machine; the token goes to the system keychain:
 
 ```bash
 glab auth login                                      # GitLab; choose the browser (OAuth) login
@@ -78,7 +83,7 @@ sonar auth login --server https://sonar.example.com  # SonarQube Server
 - `sonar` keeps the server and organization in `~/.sonar/sonarqube-cli/state.json`, which it manages itself;
   they can't go in the tracked `cli-config.properties`.
 - The Maven, Gradle and `sonar-scanner` scanners don't use this login. They read `SONAR_TOKEN` and
-  `SONAR_HOST_URL`, which belong in `.secrets`.
+  `SONAR_HOST_URL`; put those in `.secrets` if you need them.
 
 ## Checks
 

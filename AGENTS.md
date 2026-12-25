@@ -62,6 +62,11 @@ hooks (`.githooks/`, enabled by `setup.sh`; needs `gitleaks`) and in CI. It bloc
 value from `.secrets`, and force-added git-ignored files. Never bypass it with `--no-verify`. If a secret was
 pushed, rotate it first: removing the commit is not enough. Mark a false positive with `gitleaks:allow`.
 
+**Credentials belong to the tool that uses them.** When adding or configuring a tool, use its own login
+(keychain-backed if possible), then its own untracked config file (mode 0600). Use an environment variable in
+`.secrets` only when the tool offers nothing else: `.zshenv` exports it to every process. Never suggest
+exporting a token in a tracked file or typing one into a command, where shell history keeps it.
+
 **Every script needs tests**, whether bash, zsh or Python: add or update them in the same commit as the
 script. `foo-bar.sh` is tested in `tests/test_foo_bar.py`; `check.sh lint`, and so CI, fails without it. Write them in Python `unittest`, run the real script, check its results (files, exit code,
 output), and confirm the test fails when the script is broken.
