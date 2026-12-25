@@ -18,7 +18,7 @@ whose contents get symlinked into `$HOME`.
 (mode 0700), and dry-runs Stow. A failed preflight restores the configs; successful preflight
 retains backups for manual recovery. It then creates a git-ignored `.secrets` (mode 0600) from
 `.secrets.example` if absent; `zsh/.zshenv` sources it so exported tokens reach every shell.
-It defaults to stowing: `zsh`, `bin`, `nvim`, `tmux`, `git`, `aerospace`, `ccstatusline`, `ghostty`, `rex`, `sonar`, `claude`.
+It defaults to stowing: `zsh`, `bin`, `nvim`, `git`, `aerospace`, `ccstatusline`, `ghostty`, `rex`, `sonar`, `claude`.
 Supports overrides (`DOTFILES_HOME`, `STOW_FOLDERS`, `CONFIG_FILES_TO_REMOVE`); Stow always targets `$HOME`. The
 gnupg (`gnupg-macos` / `gnupg-linux`, selected by OS) and `ssh` packages are installed by dedicated
 functions (`configure_gpg_agent`, `configure_ssh_config`) rather than `STOW_FOLDERS`, so `~/.gnupg` /
@@ -92,7 +92,6 @@ ignored). CI (`.github/workflows/ci.yml`) runs the same script with a pinned she
 | `ghostty/`      | `~/.config/ghostty/`                   | XDG path; stowed via standard `setup.sh` like all other packages                   |
 | `rex/`          | `~/.config/rex/init.lua`               | Rex terminal multiplexer; stowed with `--no-folding` so runtime files stay out of the repo |
 | `sonar/`        | `~/.sonar/sonarqube-cli/cli-config.properties` | SonarQube CLI settings, written by `sonar config set`; `--no-folding` like `rex/`. Don't run `sonar integrate git` without `--local`: it sets a global `core.hooksPath` in the tracked `~/.gitconfig` |
-| `tmux/`         | `~/.tmux.conf`                         | Minimal config; always launched with `-2` flag for 256-color                       |
 | `nvim/`         | `~/.config/nvim/`                      | Git submodule pointing to `https://github.com/mtkhawaja/nvim-config.git`           |
 | `gnupg-macos/`, `gnupg-linux/` | `~/.gnupg/gpg-agent.conf`     | GPG agent config; OS-appropriate package picked by `configure_gpg_agent` (differ only in `pinentry-program`) |
 | `bin/`          | `~/.local/bin/`                        | Custom shell scripts; `utility/` scripts are on `$PATH` via `.zshenv`              |

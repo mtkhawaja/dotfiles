@@ -75,7 +75,7 @@ export NVM_DIR="$HOME/.nvm"
 # only add functions/completions, so they stay in .zshrc. Prepended after brew
 # so sdkman/nvm win over brew java/node, as in interactive shells. nvm: highest
 # installed version (the default alias is not resolved). -U keeps nested shells
-# (tmux, subshells) from accumulating duplicate entries.
+# (subshells) from accumulating duplicate entries.
 typeset -U path
 path=("$SDKMAN_DIR"/candidates/*/current/bin(N) "$NVM_DIR"/versions/node/*/bin(Nn[-1]) $path)
 

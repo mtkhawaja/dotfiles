@@ -43,7 +43,7 @@ Which startup file a change belongs in is decided by **two independent axes** of
 | Symptom                                                             | Cause                                 | Fix                                          |
 |---------------------------------------------------------------------|---------------------------------------|----------------------------------------------|
 | "Works in my terminal, missing in `ssh host 'cmd'` / scripts" (zsh) | Put env/PATH in `.zshrc`              | Move it to `.zshenv`                         |
-| Login banner re-prints in every tmux pane                           | Put it in `.zshrc`                    | Use `.zlogin`                                |
+| Login banner re-prints in every terminal pane                         | Put it in `.zshrc`                    | Use `.zlogin`                                |
 | Edited `~/.zshrc` directly                                          | It's a stow symlink                   | Edit `zsh/.zshrc` in the repo                |
 | `.zshenv` change broke non-interactive use / scp                    | Output or tty assumption in `.zshenv` | Keep `.zshenv` silent and tty-free           |
 | New `.zlogin` file "doesn't load"                                   | Created in `$HOME`, not the package   | Create in the stow package, run `./setup.sh` |

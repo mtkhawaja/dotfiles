@@ -170,8 +170,6 @@ setopt HIST_IGNORE_SPACE    # a command typed with a leading space stays out of 
 # alias ohmyzsh="mate ~/.oh-my-zsh"
 
 alias c="clear"
-alias t="tmux -2"
-alias tmux="tmux -2"
 alias f="fzf"
 alias e="nvim"
 alias nvimdiff='nvim -d'

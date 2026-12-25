@@ -27,7 +27,7 @@ ls ~/.<tool>rc  ~/.<tool>.conf  ~/.<tool>.toml
 
 | Config lives under                      | Stow target       | Notes                                                  |
 |-----------------------------------------|-------------------|--------------------------------------------------------|
-| `$HOME` (e.g. `~/.tmux.conf`)           | `$HOME` (default) | Standard stow — use `setup.sh`                         |
+| `$HOME` (e.g. `~/.aerospace.toml`)      | `$HOME` (default) | Standard stow — use `setup.sh`                         |
 | `~/.config/…`                           | `$HOME` (default) | Standard stow — use `setup.sh`                         |
 | `~/Library/…` or other non-`$HOME` path | custom `--target` | Write a dedicated install script (see Ghostty pattern) |
 

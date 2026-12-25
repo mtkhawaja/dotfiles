@@ -49,7 +49,6 @@ Keep new config portable, or guard it with `[[ "$OSTYPE" == darwin* ]]`.
 | `ssh`          | `~/.ssh/config`, `~/.ssh/*.pub`        | Public SSH config; [README](ssh/.ssh/config.d/README.md) |
 | `bin`          | `~/.local/bin/`                        | Personal scripts; [bin/.local/README.md](bin/.local/README.md) |
 | `nvim`         | `~/.config/nvim/`                      | Submodule: [nvim-config](https://github.com/mtkhawaja/nvim-config) |
-| `tmux`         | `~/.tmux.conf`                         | Minimal tmux config                                      |
 | `aerospace`    | `~/.aerospace.toml`                    | AeroSpace tiling WM (macOS); [aerospace/README.md](aerospace/README.md) |
 | `ghostty`      | `~/.config/ghostty/`                   | Ghostty terminal                                         |
 | `rex`          | `~/.config/rex/init.lua`               | Rex terminal multiplexer                                 |

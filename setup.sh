@@ -234,7 +234,6 @@ main() {
       "zsh"
       "bin"
       "nvim"
-      "tmux"
       "git"
       "aerospace"
       "ccstatusline"
