@@ -25,6 +25,9 @@ export EDITOR="nvim"
 export GLAB_SEND_TELEMETRY=false
 export GLAB_CHECK_UPDATE=false # the package manager updates it
 
+# Cloudflare CLI (cf). It has no settings file worth tracking, only per-machine state and logins.
+export CF_SEND_TELEMETRY=false
+
 ############################
 # PATH Variable Setup
 ############################

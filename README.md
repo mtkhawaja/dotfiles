@@ -70,16 +70,17 @@ Keep each credential with the tool that uses it, in this order of preference:
  Machine-specific Claude Code settings and credentials
 stay in `~/.claude/settings.local.json` and `~/.claude.json`, which are never tracked.
 
-For GitLab and SonarQube, log in once per machine; the token goes to the system keychain:
+For GitLab, SonarQube and Cloudflare, log in once per machine; the token goes to the system keychain:
 
 ```bash
 glab auth login                                      # GitLab; choose the browser (OAuth) login
 sonar auth login --org <org>                         # SonarQube Cloud
 sonar auth login --server https://sonar.example.com  # SonarQube Server
+cf auth login                                        # Cloudflare; separate from a `wrangler` login
 ```
 
-- Without a keychain, `glab` saves the token as plain text in its own `config.yml`, outside this repo.
-- `GITLAB_TOKEN` and `SONARQUBE_CLI_TOKEN` override the saved login, so unset them after logging in.
+- Without a keychain, `glab` and `cf` save the login as plain text in their own config folders, outside this repo.
+- `GITLAB_TOKEN`, `SONARQUBE_CLI_TOKEN` and `CLOUDFLARE_API_TOKEN` override the saved login, so unset them after logging in.
 - `sonar` keeps the server and organization in `~/.sonar/sonarqube-cli/state.json`, which it manages itself;
   they can't go in the tracked `cli-config.properties`.
 - The Maven, Gradle and `sonar-scanner` scanners don't use this login. They read `SONAR_TOKEN` and

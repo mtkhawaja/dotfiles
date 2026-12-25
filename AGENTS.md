@@ -86,7 +86,7 @@ ignored). CI (`.github/workflows/ci.yml`) runs the same script with a pinned she
 
 | Directory       | Symlink target                         | Notes                                                                              |
 |-----------------|----------------------------------------|------------------------------------------------------------------------------------|
-| `zsh/`          | `~/.zshenv`, `~/.zshrc`                | oh-my-zsh; env vars in `.zshenv` (including all `glab` settings: its `config.yml` can hold tokens), aliases/plugins in `.zshrc`                      |
+| `zsh/`          | `~/.zshenv`, `~/.zshrc`                | oh-my-zsh; env vars in `.zshenv` (including all `glab` and `cf` settings: their own config folders can hold logins), aliases/plugins in `.zshrc`                      |
 | `git/`          | `~/.gitconfig`, `~/.gitignore_global`  | Personal config tracked; work identity via `includeIf` from git-ignored `~/.gitconfig.d/` — see below |
 | `aerospace/`    | `~/.aerospace.toml`                    | AeroSpace tiling WM; workspaces named by purpose, app-id rules auto-assign windows |
 | `ghostty/`      | `~/.config/ghostty/`                   | XDG path; stowed via standard `setup.sh` like all other packages                   |
