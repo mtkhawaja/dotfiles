@@ -28,6 +28,10 @@ export GLAB_CHECK_UPDATE=false # the package manager updates it
 # Cloudflare CLI (cf). It has no settings file worth tracking, only per-machine state and logins.
 export CF_SEND_TELEMETRY=false
 
+# Ubuntu's /etc/zsh/zshrc runs compinit before ~/.zshrc. Skip it: oh-my-zsh runs its own, and
+# Ubuntu's stops with an error or a prompt if a completion folder is writable by other users.
+skip_global_compinit=1
+
 ############################
 # PATH Variable Setup
 ############################
