@@ -21,6 +21,9 @@ git clone --recurse-submodules git@github.com:mtkhawaja/dotfiles.git ~/.dotfiles
 2. Dry-runs Stow and restores the backups if that fails.
 3. Creates `.secrets` from `.secrets.example` (mode 0600, git-ignored) if it doesn't exist.
 4. Stows the packages, then installs `~/.gnupg/gpg-agent.conf` and `~/.ssh/config` into real directories.
+5. Turns on git hooks that block commits and pushes containing secrets. They need
+   [gitleaks](https://github.com/gitleaks/gitleaks) 8.19 or later (`brew install gitleaks`; on Ubuntu use
+   the release binary, the `apt` package is too old).
 
 Overrides: `DOTFILES_HOME` (repo location, default `~/.dotfiles`), `STOW_FOLDERS` and
 `CONFIG_FILES_TO_REMOVE` (bash arrays).

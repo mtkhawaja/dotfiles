@@ -34,7 +34,7 @@ own lines, and pick up where an interrupted run stopped. Test it by running twic
 ./scripts/check.sh lint         # shellcheck (bash) + shfmt + zsh -n + markdownlint + ruff + pyright + JSON; same as CI
 ./scripts/check.sh python       # ruff + pyright only
 ./scripts/check.sh static       # syntax/JSON only; no shellcheck, npx or uvx needed
-./scripts/check.sh test         # all unit tests, in parallel; needs git, stow, zsh, ssh-agent, ssh-keygen
+./scripts/check.sh test         # all unit tests, in parallel; needs git, stow, zsh, gitleaks, ssh-agent, ssh-keygen
 ./scripts/check.sh test signing # only tests whose name contains "signing"
 ```
 
@@ -56,6 +56,11 @@ account` against the real `$HOME`: clone the repo into a temporary directory and
 `ssh-agent`; `test_aws_creds_to_default.py` fakes the clipboard with stub tools on `PATH`;
 `test_setup.py` runs `setup.sh` twice on a copy of the repo; `test_zsh.py` starts real shells;
 `test_check.py` runs `check.sh` on a small repo with stub linters.
+
+**No secrets, ever: this repo is public.** `scripts/scan-secrets.sh` runs as the `pre-commit` and `pre-push`
+hooks (`.githooks/`, enabled by `setup.sh`; needs `gitleaks`) and in CI. It blocks known token formats, any
+value from `.secrets`, and force-added git-ignored files. Never bypass it with `--no-verify`. If a secret was
+pushed, rotate it first: removing the commit is not enough. Mark a false positive with `gitleaks:allow`.
 
 **Every script needs tests**, whether bash, zsh or Python: add or update them in the same commit as the
 script. `foo-bar.sh` is tested in `tests/test_foo_bar.py`; `check.sh lint`, and so CI, fails without it. Write them in Python `unittest`, run the real script, check its results (files, exit code,

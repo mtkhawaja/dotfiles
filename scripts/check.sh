@@ -152,13 +152,13 @@ check_json() {
 
 #######################################
 # Every bash, zsh or Python script needs tests: bin/foo-bar.sh in tests/test_foo_bar.py.
-# Dotfiles such as .zshrc are not scripts; tests/test_zsh.py covers them.
+# Dotfiles such as .zshrc are not scripts (tests/test_zsh.py covers them), nor are links to scripts.
 #######################################
 check_scripts_have_tests() {
   say "every script has tests"
   local f name test_file failed=0
   while IFS= read -r f; do
-    [[ -f "$f" && "${f##*/}" != .* ]] || continue
+    [[ -f "$f" && ! -L "$f" && "${f##*/}" != .* ]] || continue
     case "$f" in
       tests/*) continue ;;
       *.sh | *.bash | *.zsh | *.py) ;;

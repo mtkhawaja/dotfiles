@@ -72,6 +72,19 @@ class SetupTest(unittest.TestCase):
         self.run_setup()
         self.assertEqual(self.snapshot(), before)
 
+    def test_enables_the_git_hooks_but_keeps_another_hooks_path(self) -> None:
+        def git(*args: str) -> str:
+            command = ["git", "-C", str(self.dotfiles), *args]
+            return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
+
+        git("init", "-q")
+        self.assertIn("Enabled the secret-scanning git hooks", self.run_setup())
+        self.assertEqual(git("config", "--local", "core.hooksPath"), ".githooks")
+        self.assertNotIn("Enabled the secret-scanning", self.run_setup())
+        git("config", "core.hooksPath", "mine")
+        self.assertIn("core.hooksPath is 'mine'", self.run_setup())
+        self.assertEqual(git("config", "--local", "core.hooksPath"), "mine")
+
     def test_migrates_an_existing_gitconfig_and_warns(self) -> None:
         original = "[user]\n\temail = old@corp.com\n"
         (self.home / ".gitconfig").write_text(original)

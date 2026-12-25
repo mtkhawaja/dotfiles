@@ -188,6 +188,26 @@ Run 'git account setup' in a new shell to fix it."
   fi
 }
 
+#######################################
+# Turns on this repo's secret-scanning git hooks (.githooks/), which git never does by itself.
+# Arguments:
+#   $1: the dotfiles repo
+#######################################
+configure_git_hooks() {
+  local dotfiles_home="$1" current
+  [[ -e "${dotfiles_home}/.git" ]] || return 0 # a plain copy has nothing to commit
+  current="$(git -C "$dotfiles_home" config core.hooksPath || true)"
+  if [[ -z "$current" ]]; then
+    git -C "$dotfiles_home" config core.hooksPath .githooks
+    log_success "Enabled the secret-scanning git hooks in '${dotfiles_home}'"
+  elif [[ "$current" != ".githooks" ]]; then
+    log_info "WARNING: core.hooksPath is '${current}', so the secret-scanning hooks in .githooks/ don't run."
+  fi
+  if ! command -v gitleaks >/dev/null; then
+    log_info "WARNING: gitleaks is not installed; commits to the dotfiles repo are blocked until it is."
+  fi
+}
+
 main() {
   DOTFILES_HOME=${DOTFILES_HOME:-"${HOME}/.dotfiles"}
 
@@ -270,6 +290,7 @@ main() {
   [[ " ${STOW_FOLDERS[*]} " == *" git "* ]] && configure_git_local_config
   configure_gpg_agent "${DOTFILES_HOME}"
   configure_ssh_config "${DOTFILES_HOME}"
+  configure_git_hooks "${DOTFILES_HOME}"
 
   log_success "Dotfiles setup completed successfully!"
   if [[ ! -e "$HOME/.gitconfig.d/accounts.config" ]]; then
