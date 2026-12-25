@@ -162,7 +162,7 @@ check_scripts_have_tests() {
     case "$f" in
       tests/*) continue ;;
       *.sh | *.bash | *.zsh | *.py) ;;
-      *) head -n1 "$f" | LC_ALL=C grep -qaE '^#!.*[/ ](bash|sh|zsh|python3?)( |$)' || continue ;;
+      *) LC_ALL=C grep -qaE '^#!.*[/ ](bash|sh|zsh|python3?)( |$)' < <(head -n1 "$f") || continue ;;
     esac
     name="${f##*/}"
     name="${name%.*}"
