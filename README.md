@@ -53,6 +53,7 @@ Keep new config portable, or guard it with `[[ "$OSTYPE" == darwin* ]]`.
 | `aerospace`    | `~/.aerospace.toml`                    | AeroSpace tiling WM (macOS); [aerospace/README.md](aerospace/README.md) |
 | `ghostty`      | `~/.config/ghostty/`                   | Ghostty terminal                                         |
 | `rex`          | `~/.config/rex/init.lua`               | Rex terminal multiplexer                                 |
+| `sonar`        | `~/.sonar/sonarqube-cli/cli-config.properties` | SonarQube CLI settings; login stays in the OS keychain |
 | `ccstatusline` | `~/.config/ccstatusline/settings.json` | Claude Code status line                                  |
 | `claude`       | `~/.claude/` (selected files)          | Portable Claude Code config (no secrets)                 |
 | `gnupg-macos`, `gnupg-linux` | `~/.gnupg/gpg-agent.conf` | GPG agent; picked by OS                                 |
@@ -62,6 +63,22 @@ Keep new config portable, or guard it with `[[ "$OSTYPE" == darwin* ]]`.
 Tokens go in `.secrets` at the repo root, which `~/.zshenv` sources in every shell. It is git-ignored; see
 `.secrets.example` for the supported variables. Machine-specific Claude Code settings and credentials
 stay in `~/.claude/settings.local.json` and `~/.claude.json`, which are never tracked.
+
+Prefer a CLI's own login over a token in `.secrets`. Log in once per machine; the token goes to the system
+keychain:
+
+```bash
+glab auth login                                      # GitLab; choose the browser (OAuth) login
+sonar auth login --org <org>                         # SonarQube Cloud
+sonar auth login --server https://sonar.example.com  # SonarQube Server
+```
+
+- Without a keychain, `glab` saves the token as plain text in its own `config.yml`, outside this repo.
+- `GITLAB_TOKEN` and `SONARQUBE_CLI_TOKEN` override the saved login, so unset them after logging in.
+- `sonar` keeps the server and organization in `~/.sonar/sonarqube-cli/state.json`, which it manages itself;
+  they can't go in the tracked `cli-config.properties`.
+- The Maven, Gradle and `sonar-scanner` scanners don't use this login. They read `SONAR_TOKEN` and
+  `SONAR_HOST_URL`, which belong in `.secrets`.
 
 ## Checks
 

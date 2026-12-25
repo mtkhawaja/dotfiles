@@ -20,6 +20,11 @@ export LESS="-R -N -C -M -I -j 10 -# 4"
 # launched from a script or `ssh host 'git commit'`), so it belongs here, not .zshrc.
 export EDITOR="nvim"
 
+# GitLab CLI. Set here because its config.yml can't be tracked: it can hold tokens, glab
+# rewrites it, and glab rejects any file mode but 600, which git doesn't keep.
+export GLAB_SEND_TELEMETRY=false
+export GLAB_CHECK_UPDATE=false # the package manager updates it
+
 ############################
 # PATH Variable Setup
 ############################

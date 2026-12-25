@@ -63,9 +63,16 @@ class SetupTest(unittest.TestCase):
 
     def test_links_configs_and_changes_nothing_when_rerun(self) -> None:
         self.run_setup()
-        for name in (".zshrc", ".gitconfig", ".config/rex/init.lua", ".claude/settings.json", ".ssh/config"):
+        for name in (
+            ".zshrc",
+            ".gitconfig",
+            ".config/rex/init.lua",
+            ".sonar/sonarqube-cli/cli-config.properties",
+            ".claude/settings.json",
+            ".ssh/config",
+        ):
             self.assertTrue((self.home / name).resolve().is_relative_to(self.dotfiles), name)
-        for name in (".ssh", ".gnupg", ".claude", ".config/rex"):
+        for name in (".ssh", ".gnupg", ".claude", ".config/rex", ".sonar/sonarqube-cli"):
             self.assertFalse((self.home / name).is_symlink(), f"{name} must stay outside the repo")
         self.assertEqual((self.dotfiles / ".secrets").stat().st_mode & 0o777, 0o600)
         before = self.snapshot()

@@ -84,7 +84,7 @@ stow_dotfiles() {
     log_pending "Attempting restow: '${folder}'"
     local stow_options=()
     # Keep application runtime state outside the repo on a fresh install.
-    if [[ "$folder" == "claude" || "$folder" == "rex" ]]; then
+    if [[ "$folder" == "claude" || "$folder" == "rex" || "$folder" == "sonar" ]]; then
       stow_options+=(--no-folding)
     fi
     stow --target="$HOME" --restow "${stow_options[@]}" "${folder}" \
@@ -225,6 +225,7 @@ main() {
       "$HOME/.claude/settings.json"
       "$HOME/.config/ccstatusline/settings.json"
       "$HOME/.config/rex/init.lua"
+      "$HOME/.sonar/sonarqube-cli/cli-config.properties"
     )
   fi
 
@@ -239,6 +240,7 @@ main() {
       "ccstatusline"
       "ghostty"
       "rex"
+      "sonar"
       "claude"
     )
   fi

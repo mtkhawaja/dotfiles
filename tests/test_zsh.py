@@ -54,6 +54,10 @@ class ZshStartupTest(unittest.TestCase):
         self.assertEqual(out[0], "from-secrets")
         self.assertIn(f"{self.home}/.local/bin/scripts/utility", out)
 
+    def test_scripts_get_glab_settings(self) -> None:
+        out = self.zsh("-c", "print $GLAB_SEND_TELEMETRY $GLAB_CHECK_UPDATE")
+        self.assertEqual(out, "false false\n")
+
     def test_nested_shells_do_not_repeat_path_entries(self) -> None:
         path = self.zsh("-c", "zsh -c 'zsh -c \"print -l \\$path\"'").splitlines()
         self.assertEqual(len(path), len(set(path)), path)
